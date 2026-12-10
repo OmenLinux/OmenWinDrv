@@ -5,8 +5,7 @@ A port of [omen-rgb-keyboard](https://github.com/OmenLinux/omen-rgb-keyboard), t
 
 > [!WARNING]
 > This is early software that writes to your laptop's firmware. Use it at your own risk.
-> Keyboard lighting, fan speed reading and max fan work on one OMEN laptop. GPU switching has
-> only run against simulated hardware, and the rest is not yet confirmed on a real machine.
+> Keyboard lighting, fan speed reading and max fan work on one OMEN laptop.
 
 ## Features
 
