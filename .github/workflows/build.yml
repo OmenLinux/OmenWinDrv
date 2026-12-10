@@ -1,0 +1,73 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    outputs:
+      name: ${{ steps.version.outputs.name }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Work out the version
+        id: version
+        shell: pwsh
+        run: |
+          $text = Get-Content CMakeLists.txt -Raw
+          if ($text -notmatch 'project\(OmenWinDrv VERSION ([0-9]+\.[0-9]+\.[0-9]+)') { throw 'No version in CMakeLists.txt' }
+          $version = $Matches[1]
+          $suffix = ''
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag $env:GITHUB_REF_NAME does not match version $version" }
+          } else {
+            $suffix = '+g' + $env:GITHUB_SHA.Substring(0, 7)
+          }
+          "OMEN_VERSION_SUFFIX=$suffix" >> $env:GITHUB_ENV
+          "name=OmenWinDrv-$version$suffix" >> $env:GITHUB_OUTPUT
+
+      - name: Build and test
+        shell: cmd
+        run: .\build.cmd
+
+      - name: Collect the files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item build\omenrgb.exe, build\omen-key-agent.exe, install.ps1, uninstall.ps1, README.md, LICENSE dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.version.outputs.name }}
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.name }}
+          path: dist
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ needs.build.outputs.name }}
+        run: |
+          (cd dist && zip -r "../$NAME.zip" .)
+          sha256sum "$NAME.zip" > "$NAME.zip.sha256"
+          gh release create "$GITHUB_REF_NAME" "$NAME.zip" "$NAME.zip.sha256" \
+            --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag

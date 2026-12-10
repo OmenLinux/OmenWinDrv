@@ -1,0 +1,6 @@
+// Generated from CMakeLists.txt; do not edit the copy in build/.
+#pragma once
+
+namespace omen {
+constexpr const char* DRIVER_VERSION = "@OMEN_VERSION@";
+}
