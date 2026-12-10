@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 # Major and minor are set here; CI supplies the last number for each release.
-project(OmenWinDrv VERSION 1.5.0 LANGUAGES CXX RC)
+project(OmenWinDrv VERSION 1.0.0 LANGUAGES CXX RC)
 
 set(OMEN_BUILD_NUMBER "" CACHE STRING "Replaces the last number of the version")
 # CI marks builds that are not a release, e.g. "+g1a2b3c4".

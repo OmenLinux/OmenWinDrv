@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# One run at a time per branch, so two pushes cannot take the same number.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: windows-latest
@@ -24,11 +29,18 @@ jobs:
         run: |
           $text = Get-Content CMakeLists.txt -Raw
           if ($text -notmatch 'project\(OmenWinDrv VERSION ([0-9]+\.[0-9]+)') { throw 'No version in CMakeLists.txt' }
-          $version = "$($Matches[1]).$env:GITHUB_RUN_NUMBER"
+          $series = $Matches[1]
+          # One above the highest release of this series, starting at 0.
+          $tags = git ls-remote --tags --refs origin "v$series.*"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not list the release tags' }
+          $used = @($tags | ForEach-Object { if ($_ -match 'refs/tags/v[0-9]+\.[0-9]+\.([0-9]+)$') { [int]$Matches[1] } })
+          $number = 0
+          if ($used.Count) { $number = ($used | Measure-Object -Maximum).Maximum + 1 }
+          $version = "$series.$number"
           # Pull requests are not released, so they carry the commit.
           $suffix = ''
           if ($env:GITHUB_REF -ne 'refs/heads/main') { $suffix = '+g' + $env:GITHUB_SHA.Substring(0, 7) }
-          "OMEN_BUILD_NUMBER=$env:GITHUB_RUN_NUMBER" >> $env:GITHUB_ENV
+          "OMEN_BUILD_NUMBER=$number" >> $env:GITHUB_ENV
           "OMEN_VERSION_SUFFIX=$suffix" >> $env:GITHUB_ENV
           "version=$version" >> $env:GITHUB_OUTPUT
           "name=OmenWinDrv-$version$suffix" >> $env:GITHUB_OUTPUT
@@ -70,4 +82,4 @@ jobs:
           (cd dist && zip -r "../$NAME.zip" .)
           sha256sum "$NAME.zip" > "$NAME.zip.sha256"
           gh release create "$TAG" "$NAME.zip" "$NAME.zip.sha256" \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --generate-notes --latest

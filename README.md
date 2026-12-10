@@ -43,7 +43,7 @@ To check that it works:
 
 ```powershell
 & "$env:ProgramFiles\OmenRgbKeyboard\omenrgb.exe" status
-# rgb=1 fan=1 version=1.5.12
+# rgb=1 fan=1 version=1.0.0
 ```
 
 `rgb=1` and `fan=1` mean the keyboard and fan interfaces were found.
@@ -201,10 +201,10 @@ $env:OMEN_PIPE_NAME = "test"                        # points the GUI at it
 
 ### Versions and releases
 
-**Every push to `main` publishes a release**: a zip and its SHA-256, tagged `v1.5.<build number>`.
-Major and minor come from the `project()` line of `CMakeLists.txt`; GitHub Actions supplies the
-last number. Pull requests are built and tested but not released, and carry the commit
-(`1.5.12+g1a2b3c4`). The programs are not code signed.
+**Every push to `main` publishes a release**: a zip and its SHA-256, tagged `v1.0.0`, `v1.0.1` and
+so on. Major and minor come from the `project()` line of `CMakeLists.txt`; the last number is one
+above the highest existing tag of that series. Pull requests are built and tested but not released,
+and carry the commit (`1.0.12+g1a2b3c4`). The programs are not code signed.
 
 The GUI installs the newest release, so only push to `main` what you are ready for it to install.
 It checks the zip against the SHA-256 GitHub lists for it, once after downloading and again with
