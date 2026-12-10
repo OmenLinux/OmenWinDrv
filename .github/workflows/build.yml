@@ -3,7 +3,6 @@ name: build
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -15,6 +14,7 @@ jobs:
     runs-on: windows-latest
     outputs:
       name: ${{ steps.version.outputs.name }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
 
@@ -23,15 +23,14 @@ jobs:
         shell: pwsh
         run: |
           $text = Get-Content CMakeLists.txt -Raw
-          if ($text -notmatch 'project\(OmenWinDrv VERSION ([0-9]+\.[0-9]+\.[0-9]+)') { throw 'No version in CMakeLists.txt' }
-          $version = $Matches[1]
+          if ($text -notmatch 'project\(OmenWinDrv VERSION ([0-9]+\.[0-9]+)') { throw 'No version in CMakeLists.txt' }
+          $version = "$($Matches[1]).$env:GITHUB_RUN_NUMBER"
+          # Pull requests are not released, so they carry the commit.
           $suffix = ''
-          if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Tag $env:GITHUB_REF_NAME does not match version $version" }
-          } else {
-            $suffix = '+g' + $env:GITHUB_SHA.Substring(0, 7)
-          }
+          if ($env:GITHUB_REF -ne 'refs/heads/main') { $suffix = '+g' + $env:GITHUB_SHA.Substring(0, 7) }
+          "OMEN_BUILD_NUMBER=$env:GITHUB_RUN_NUMBER" >> $env:GITHUB_ENV
           "OMEN_VERSION_SUFFIX=$suffix" >> $env:GITHUB_ENV
+          "version=$version" >> $env:GITHUB_OUTPUT
           "name=OmenWinDrv-$version$suffix" >> $env:GITHUB_OUTPUT
 
       - name: Build and test
@@ -51,7 +50,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: github.ref_type == 'tag'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -66,8 +65,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NAME: ${{ needs.build.outputs.name }}
+          TAG: v${{ needs.build.outputs.version }}
         run: |
           (cd dist && zip -r "../$NAME.zip" .)
           sha256sum "$NAME.zip" > "$NAME.zip.sha256"
-          gh release create "$GITHUB_REF_NAME" "$NAME.zip" "$NAME.zip.sha256" \
-            --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+          gh release create "$TAG" "$NAME.zip" "$NAME.zip.sha256" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
